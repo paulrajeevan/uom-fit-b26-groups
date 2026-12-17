@@ -21,9 +21,3 @@ A **100% free**, mobile-first group & member matchmaking platform built on **Clo
 - **4-Digit Edit PINs**: Students and team leaders can edit, mark Full/Submitted, or remove their own listings anytime.
 - **Student Batch Rep Panel**: Assign solo students to compatible groups, execute 1-click merges, verify listings, reset forgotten PINs, and export Groups/Students CSVs.
 - **Super Admin Panel**: Create/disable/delete named Student Rep accounts, update official Google Form/Sheet links, change pinned announcement, deadline, minimum districts, toggle public posting, and inspect audit logs.
-
-## Free Tier Cost & Limits
-Runs on Cloudflare Workers Free + D1 Free:
-- 100,000 Worker requests/day
-- 5,000,000 D1 rows read/day & 100,000 D1 rows written/day
-- \$0/month — no credit card charges.
