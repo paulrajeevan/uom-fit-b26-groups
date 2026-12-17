@@ -238,6 +238,7 @@ async function getSettingsMap(db) {
     official_sheet_url: "https://docs.google.com/spreadsheets/d/1LygRY5hyvoYGmAEKZdYoGP9ahyx0F54JyNPIJg7tChI/edit?usp=sharing",
     min_districts: "3",
     posting_enabled: "true",
+    registration_enabled: "false",
     deadline_text: "December 17, 2026"
   };
   for (const row of results || []) {
@@ -444,6 +445,14 @@ export default {
 
       // Student Profile Registration
       if (method === "POST" && pathname === "/api/student-auth/register") {
+        const settings = await getSettingsMap(env.DB);
+        if (settings.registration_enabled !== "true") {
+          return errorResponse(
+            "New profile creation is currently blocked by Admin. Existing students can still sign in.",
+            403
+          );
+        }
+
         const body = await readJsonBody(request);
         if (!body) return errorResponse("Invalid JSON body.");
 
@@ -1397,6 +1406,7 @@ export default {
             "official_sheet_url",
             "min_districts",
             "posting_enabled",
+            "registration_enabled",
             "deadline_text"
           ];
           const stmts = [];
@@ -1406,7 +1416,7 @@ export default {
               if (key === "min_districts") {
                 const num = Math.max(1, Math.min(5, Number(val) || 3));
                 val = String(num);
-              } else if (key === "posting_enabled") {
+              } else if (key === "posting_enabled" || key === "registration_enabled") {
                 val = val === "true" || body[key] === true ? "true" : "false";
               }
               stmts.push(

@@ -570,6 +570,7 @@ export function renderAppHtml() {
             </div>
           </div>
         </div>
+        <div id="profTabRegClosedNotice" class="alert alert-warn hidden" style="margin-top:0; margin-bottom:10px;">New student profile creation is currently blocked by Admin. Existing students can still sign in below.</div>
         <div class="btn-row">
           <button class="btn btn-primary" id="profTabRegBtn" type="button">Create Student Profile</button>
           <button class="btn btn-emerald" id="profTabLoginBtn" type="button">Sign In with Index No &amp; PIN</button>
@@ -674,6 +675,7 @@ export function renderAppHtml() {
         <button class="tab-btn active" data-satab="register" type="button">Create Student Profile</button>
         <button class="tab-btn" data-satab="login" type="button">Sign In</button>
       </nav>
+      <div id="studentRegClosedBanner" class="alert alert-warn hidden" style="margin-top:0; margin-bottom:10px;">New student profile creation is currently blocked by Admin. Existing students can sign in with their Index Number &amp; PIN.</div>
 
       <form id="studentRegForm">
         <div class="form-grid">
@@ -1057,6 +1059,10 @@ export function renderAppHtml() {
               <label>Public Posting</label>
               <select id="setPosting"><option value="true">Open (Students can post)</option><option value="false">Paused (Read-only)</option></select>
             </div>
+            <div class="field">
+              <label>New Profile Creation</label>
+              <select id="setRegistration"><option value="true">Open (New students can create profiles)</option><option value="false">Blocked (Existing profiles sign in only)</option></select>
+            </div>
           </div>
           <button class="btn btn-primary btn-sm" type="submit" style="align-self:flex-start;">Save Settings</button>
         </form>
@@ -1107,7 +1113,7 @@ export function renderAppHtml() {
     ];
 
     var state = {
-      settings: { min_districts: '3', posting_enabled: 'true', official_form_url: '', official_sheet_url: '', announcement: '', deadline_text: '' },
+      settings: { min_districts: '3', posting_enabled: 'true', registration_enabled: 'false', official_form_url: '', official_sheet_url: '', announcement: '', deadline_text: '' },
       stats: null,
       students: [],
       groups: [],
@@ -1367,6 +1373,26 @@ export function renderAppHtml() {
       }
     }
 
+    function isRegistrationOpen() {
+      return state.settings.registration_enabled === 'true';
+    }
+
+    function syncRegistrationUi() {
+      var regOpen = isRegistrationOpen();
+      var profRegBtn = document.getElementById('profTabRegBtn');
+      var profClosedNotice = document.getElementById('profTabRegClosedNotice');
+      var saRegTab = document.querySelector('[data-satab="register"]');
+      var saClosedBanner = document.getElementById('studentRegClosedBanner');
+      if (profRegBtn) profRegBtn.classList.toggle('hidden', !regOpen);
+      if (profClosedNotice) profClosedNotice.classList.toggle('hidden', regOpen);
+      if (saRegTab) saRegTab.classList.toggle('hidden', !regOpen);
+      if (saClosedBanner) saClosedBanner.classList.toggle('hidden', regOpen);
+      var regForm = document.getElementById('studentRegForm');
+      if (!regOpen && regForm && !regForm.classList.contains('hidden')) {
+        switchStudentAuthTab('login');
+      }
+    }
+
     function updateStudentAuthUi() {
       var btn = document.getElementById('studentProfileNavBtn');
       var dot = document.getElementById('profileTabDot');
@@ -1376,10 +1402,11 @@ export function renderAppHtml() {
         btn.className = 'btn btn-sm btn-emerald';
         dot.classList.remove('hidden');
       } else {
-        btn.textContent = 'Create Profile / Sign In';
+        btn.textContent = isRegistrationOpen() ? 'Create Profile / Sign In' : 'Sign In';
         btn.className = 'btn btn-sm btn-primary';
         dot.classList.add('hidden');
       }
+      syncRegistrationUi();
     }
 
     function syncRequestLockUi() {
@@ -1704,6 +1731,9 @@ export function renderAppHtml() {
     };
 
     function switchStudentAuthTab(tabName) {
+      if (tabName === 'register' && !isRegistrationOpen()) {
+        tabName = 'login';
+      }
       document.querySelectorAll('[data-satab]').forEach(function(b) {
         b.classList.toggle('active', b.getAttribute('data-satab') === tabName);
       });
@@ -1727,7 +1757,9 @@ export function renderAppHtml() {
       } else {
         banner.classList.add('hidden');
       }
-      switchStudentAuthTab(defaultTab || 'register');
+      syncRegistrationUi();
+      var effectiveTab = isRegistrationOpen() ? (defaultTab || 'register') : 'login';
+      switchStudentAuthTab(effectiveTab);
       openModal('studentAuthModal');
     }
 
@@ -1751,10 +1783,18 @@ export function renderAppHtml() {
         document.getElementById('tab-profile').scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else {
         state.pendingAction = null;
+        openStudentAuthModal(isRegistrationOpen() ? 'register' : 'login', '');
+      }
+    };
+    document.getElementById('profTabRegBtn').onclick = function() {
+      state.pendingAction = null;
+      if (!isRegistrationOpen()) {
+        showToast('New profile creation is currently blocked by Admin.');
+        openStudentAuthModal('login', '');
+      } else {
         openStudentAuthModal('register', '');
       }
     };
-    document.getElementById('profTabRegBtn').onclick = function() { state.pendingAction = null; openStudentAuthModal('register', ''); };
     document.getElementById('profTabLoginBtn').onclick = function() { state.pendingAction = null; openStudentAuthModal('login', ''); };
     document.getElementById('goMyProfileBannerBtn').onclick = function() { switchMainTab('profile'); };
     document.getElementById('soloGoProfileBtn').onclick = function() { closeModal('soloModal'); switchMainTab('profile'); };
@@ -1776,6 +1816,11 @@ export function renderAppHtml() {
       e.preventDefault();
       var errEl = document.getElementById('studentRegErr');
       errEl.classList.add('hidden');
+      if (!isRegistrationOpen()) {
+        errEl.textContent = 'New profile creation is currently blocked by Admin. Existing students can still sign in.';
+        errEl.classList.remove('hidden');
+        return;
+      }
       var regIdxEl = document.getElementById('regIndex');
       if (!checkIndexNoInput(regIdxEl, document.getElementById('regIndexHint'))) {
         errEl.textContent = 'Index number is mandatory and must match 26XXXXA (last character MUST be a CAPITAL letter, e.g. 264123A).';
@@ -2024,7 +2069,12 @@ export function renderAppHtml() {
     function openCreateSoloModal() {
       if (!state.studentAuth || !state.studentAuth.token || !state.myData || !state.myData.profile) {
         state.pendingAction = 'solo';
-        openStudentAuthModal('register', 'Create or sign in to your Student Profile before creating a Solo request.');
+        openStudentAuthModal(
+          isRegistrationOpen() ? 'register' : 'login',
+          isRegistrationOpen()
+            ? 'Create or sign in to your Student Profile before creating a Solo request.'
+            : 'Sign in to your Student Profile before creating a Solo request.'
+        );
         return;
       }
       if (state.myData.hasActiveRequest) {
@@ -2152,7 +2202,12 @@ export function renderAppHtml() {
     function openCreateGroupModalWithMembers(members) {
       if (!state.studentAuth || !state.studentAuth.token || !state.myData || !state.myData.profile) {
         state.pendingAction = members ? 'checkerGroup' : 'group';
-        openStudentAuthModal('register', 'Create or sign in to your Student Profile before creating a Group request.');
+        openStudentAuthModal(
+          isRegistrationOpen() ? 'register' : 'login',
+          isRegistrationOpen()
+            ? 'Create or sign in to your Student Profile before creating a Group request.'
+            : 'Sign in to your Student Profile before creating a Group request.'
+        );
         return;
       }
       if (state.myData.hasActiveRequest) {
@@ -2379,6 +2434,7 @@ export function renderAppHtml() {
           document.getElementById('setDeadline').value = s.deadline_text || '';
           document.getElementById('setMinDist').value = s.min_districts || '3';
           document.getElementById('setPosting').value = s.posting_enabled || 'true';
+          document.getElementById('setRegistration').value = s.registration_enabled || 'false';
           var [repsData, logsData] = await Promise.all([
             apiFetch('/api/admin/reps'),
             apiFetch('/api/admin/audit-logs')
@@ -2695,7 +2751,8 @@ export function renderAppHtml() {
             official_sheet_url: document.getElementById('setSheetUrl').value,
             deadline_text: document.getElementById('setDeadline').value,
             min_districts: document.getElementById('setMinDist').value,
-            posting_enabled: document.getElementById('setPosting').value
+            posting_enabled: document.getElementById('setPosting').value,
+            registration_enabled: document.getElementById('setRegistration').value
           })
         });
         showToast('Settings saved!');

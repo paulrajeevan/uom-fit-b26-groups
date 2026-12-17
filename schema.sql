@@ -86,4 +86,5 @@ INSERT OR IGNORE INTO settings (key, value) VALUES
   ('official_sheet_url', 'https://docs.google.com/spreadsheets/d/1LygRY5hyvoYGmAEKZdYoGP9ahyx0F54JyNPIJg7tChI/edit?usp=sharing'),
   ('min_districts', '3'),
   ('posting_enabled', 'true'),
+  ('registration_enabled', 'false'),
   ('deadline_text', 'December 17, 2026');
